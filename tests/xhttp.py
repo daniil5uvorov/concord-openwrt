@@ -85,6 +85,15 @@ done
 server=$!
 "$bin" run -d "$d/client" >"$d/client.log" 2>&1 &
 client=$!
+# Unpacking two UPX binaries concurrently under QEMU can take several seconds.
+for i in $(seq 1 30); do
+    if grep -q 'started' "$d/server.log" && grep -q 'started' "$d/client.log"; then break; fi
+    if ! kill -0 "$server" || ! kill -0 "$client"; then
+        tail -n 12 "$d/client.log" "$d/server.log"
+        exit 1
+    fi
+    sleep 1
+done
 get() {
     curl -fsS --noproxy '' --proxy socks5h://127.0.0.1:19275 --max-time 12 "http://$host:$http/"
 }
