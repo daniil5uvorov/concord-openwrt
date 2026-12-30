@@ -1,6 +1,6 @@
 # Concord OpenWrt
 
-Static [Concord](https://github.com/concord-net/concord/tree/75f4014f32e149732979cf167485820199263400) executables for OpenWrt. This repository builds the core used by [Concord Clash](https://github.com/daniil5uvorov/concord-clash). To install from your browser, [download the LuCI package](https://github.com/daniil5uvorov/concord-clash/releases/latest) and let the wizard choose the correct CPU architecture.
+Static [Concord](https://github.com/concord-net/concord/tree/fcd534e14290150415c52bff02509ad330499105) executables for OpenWrt. This repository builds the core used by [Concord Clash](https://github.com/daniil5uvorov/concord-clash). To install from your browser, [download the LuCI package](https://github.com/daniil5uvorov/concord-clash/releases/latest) and let the wizard choose the correct CPU architecture.
 
 [Download standalone binaries](https://github.com/daniil5uvorov/concord-openwrt/releases/latest) · [Build workflow](.github/workflows/release.yml) · [License](LICENSE)
 
@@ -31,7 +31,7 @@ The LuCI wizard uses `catalog.txt`. Each line contains the architecture, comma-s
 
 ## Build and verify
 
-The build pins Concord to `75f4014f32e149732979cf167485820199263400`. [The build script](builder/core.py) restricts outbound construction and advertised capabilities before link-time optimization. Shared code may remain in smaller profiles. For 32-bit musl targets, the script generates QuickJS bindings and adapts the certificate verification time argument to musl's 64-bit C type.
+The build pins Concord to `fcd534e14290150415c52bff02509ad330499105`. [The build script](builder/core.py) restricts outbound construction and advertised capabilities before link-time optimization. Shared code may remain in smaller profiles. For 32-bit musl targets, the script generates QuickJS bindings and adapts the certificate verification time argument to musl's 64-bit C type.
 
 GitHub Actions runs checks on pushes. Pushing a new `vX.Y.Z` tag starts a job per architecture and profile. Publication requires all 12 jobs and a complete catalog. A manual run builds artifacts without publishing. See [the tool setup](builder/install-ci.sh) for pinned versions.
 

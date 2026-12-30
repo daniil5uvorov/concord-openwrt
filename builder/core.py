@@ -7,8 +7,8 @@ import shutil
 import subprocess
 import sys
 
-REV = "75f4014f32e149732979cf167485820199263400"
-UPSTREAM = ""
+REV = "fcd534e14290150415c52bff02509ad330499105"
+UPSTREAM = "v0.1.1+3"
 SCHEMA = "v1-" + REV[:12]
 TARGETS = {
     "aarch64": "aarch64-unknown-linux-musl",
