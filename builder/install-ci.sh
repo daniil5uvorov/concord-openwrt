@@ -8,7 +8,7 @@ source "$RUNNER_TEMP/env/bin/activate"
 pip install --only-binary=:all: cargo-zigbuild==0.23.0 ziglang==0.17.0
 ln -sf "$(python3 -c 'import ziglang;print(next(iter(ziglang.__path__)))')/zig" "$VIRTUAL_ENV/bin/zig"
 zig version
-cargo zigbuild --version
+python3 -c 'from importlib.metadata import version; assert version("cargo-zigbuild") == "0.23.0"'
 echo "$VIRTUAL_ENV/bin" >> "$GITHUB_PATH"
 cd "$RUNNER_TEMP"
 curl -fsSL --retry 3 https://github.com/upx/upx/releases/download/v5.3.1/upx-5.3.1-amd64_linux.tar.xz -o upx.tar.xz
