@@ -7,17 +7,20 @@ import shutil
 from .core import ARCHES, PROTOCOLS, CACHE, build, init_keys, job
 
 profiles = {
-    **{p: p for p in PROTOCOLS},
-    'popular': 'hysteria2,ss,trojan,vless,vmess',
-    'extended': 'anytls,http,hysteria2,socks5,ss,trojan,tuic,vless,vmess,wireguard',
+    'popular': 'anytls,hysteria2,naive,vless,wireguard',
+    'extended': 'anytls,hysteria2,masque,mieru,naive,openvpn,ss,tuic,vless,wireguard',
     'full': ','.join(sorted(PROTOCOLS)),
 }
 
 
+def packings(arch):
+    return ('upx',) if arch in ('armv7', 'i686') else ('raw', 'upx')
+
+
 def verify(path, arch):
     data = path.read_bytes()
-    machine = {'aarch64': b'\xb7\x00', 'x86_64': b'\x3e\x00'}[arch]
-    if data[:6] != b'\x7fELF\x02\x01' or data[18:20] != machine:
+    bits, machine = {'aarch64': (2,183), 'x86_64': (2,62), 'armv7': (1,40), 'i686': (1,3)}[arch]
+    if data[:6] != b'\x7fELF' + bytes([bits,1]) or data[18:20] != bytes([machine,0]):
         raise ValueError(f'wrong ELF architecture: {path.name}')
     return len(data), hashlib.sha256(data).hexdigest()
 
@@ -27,7 +30,7 @@ def export(folder, arch, profile):
     protocols = profiles[profile]
     build(job(arch, protocols, 'upx'))
     folder.mkdir(exist_ok=True, parents=True)
-    for packing in ('raw', 'upx'):
+    for packing in packings(arch):
         path = CACHE / job(arch, protocols, packing) / 'concord'
         verify(path, arch)
         shutil.copy(path, folder / f'concord-{arch}-{profile}-{packing}')
@@ -40,7 +43,7 @@ def catalog(folder, repo, tag):
     rows = []
     for arch in ARCHES:
         for profile, protocols in profiles.items():
-            for packing in ('raw', 'upx'):
+            for packing in packings(arch):
                 filename = f'concord-{arch}-{profile}-{packing}'
                 size, sha = verify(folder / filename, arch)
                 rows.append(f'{arch} {protocols} {packing} {size} {sha} {url}/{filename}')

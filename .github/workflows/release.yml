@@ -9,8 +9,18 @@ permissions:
   contents: read
 jobs:
   checks:
-    runs-on: ubuntu-24.04
+    outputs:
+      released: ${{ steps.tag.outputs.released }}
+    runs-on: ubuntu-latest
     steps:
+      - id: tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "released=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -21,17 +31,17 @@ jobs:
           bash -n builder/assemble.sh
   compile:
     needs: checks
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-24.04
+    if: github.event_name == 'workflow_dispatch' || (startsWith(github.ref, 'refs/tags/v') && needs.checks.outputs.released != 'true')
+    runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
       fail-fast: true
       matrix:
-        arch: [aarch64, x86_64]
-        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+        arch: [aarch64, x86_64, armv7, i686]
+        profile: [popular, extended, full]
     env:
       ARCH: ${{ matrix.arch }}
-      SHARD: ${{ matrix.shard }}
+      PROFILE: ${{ matrix.profile }}
       CARGO_BUILD_JOBS: '4'
       RUSTUP_TOOLCHAIN: '1.100.0'
     steps:
@@ -39,26 +49,23 @@ jobs:
         with:
           persist-credentials: false
       - run: bash builder/install-ci.sh "$ARCH"
-      - name: Compile profiles and verify UPX
+      - name: Compile and verify UPX
+        run: python3 -m builder.release export "$ARCH" "$PROFILE"
+      - name: Test VLESS with REALITY and XHTTP over loopback
+        if: matrix.arch == 'x86_64'
         run: |
-          python3 - <<'PY'
-          import os
-          from pathlib import Path
-          from builder.release import profiles, export
-          for name in list(profiles)[int(os.environ['SHARD'])::8]:
-              print('::group::' + name, flush=True)
-              export(Path('cores'), os.environ['ARCH'], name)
-              print('::endgroup::', flush=True)
-          PY
+          for file in cores/concord-*; do
+            python3 tests/xhttp.py "$file"
+          done
       - uses: actions/upload-artifact@v7
         with:
-          name: core-${{ matrix.arch }}-${{ matrix.shard }}
+          name: core-${{ matrix.arch }}-${{ matrix.profile }}
           path: cores/
           if-no-files-found: error
           retention-days: 1
   assemble:
     needs: compile
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
@@ -82,7 +89,7 @@ jobs:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -94,4 +101,4 @@ jobs:
           (cd dist && sha256sum -c SHA256SUMS)
           gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --verify-tag \
             --title "Concord OpenWrt $GITHUB_REF_NAME" \
-            --notes "ARM64 and x86-64 musl. 20 single protocols plus popular, extended and full. Raw and UPX builds. See catalog.txt and SHA256SUMS. For LuCI use https://github.com/daniil5uvorov/concord-clash/releases" dist/*
+            --notes "Popular, Extended and Full. ARM64 and x86-64 musl (raw and UPX), ARMv7 and i686 (UPX). See catalog.txt and SHA256SUMS. For LuCI use https://github.com/daniil5uvorov/concord-clash/releases" dist/*

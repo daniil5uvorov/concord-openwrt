@@ -6,17 +6,26 @@
 
 ## Матрица
 
-Поддерживаются обе архитектуры Linux musl из релизов Concord, `aarch64` и `x86_64`. Для каждой выпускаются обычные файлы `raw` и сжатые `upx` для каждого из 20 отдельных исходящих протоколов и трёх профилей. Всего 92 файла. Каждый включает direct, reject, dns и rematch.
+| Процессор | Профили | Упаковка |
+| --- | --- | --- |
+| ARM64 / ARMv8, x86-64 | Popular, Extended, Full | raw и UPX |
+| ARMv7 с VFPv3, i686 с SSE2 | Popular, Extended, Full | UPX |
 
-- **popular** включает VLESS, VMess, Trojan, Shadowsocks и Hysteria 2.
-- **extended** добавляет AnyTLS, HTTP, SOCKS5, TUIC и WireGuard.
-- **full** добавляет Gost Relay, Hysteria, MASQUE, Mieru, Naive, OpenVPN, ShadowQUIC, Snell, SSH и SSR.
+18 бинарников. Каждый включает direct, reject, dns и rematch.
+
+- **Popular** включает VLESS, Hysteria 2, AnyTLS, Naive и WireGuard, включая AmneziaWG через `amnezia-wg-option`.
+- **Extended** добавляет Shadowsocks, TUIC, OpenVPN, Mieru и MASQUE.
+- **Full** содержит все 20 поддерживаемых исходящих протоколов. К Extended добавляются VMess, Trojan, HTTP, SOCKS5, SSH, SSR, Hysteria, Gost Relay, Snell и ShadowQUIC.
+
+Во всех трёх наборах VLESS поддерживает REALITY и XHTTP одновременно. Проверка `python3 tests/xhttp.py <путь-к-ядру>` запускает локальные клиент и сервер, проверяет передачу данных в режиме stream-one и отказ при остановке сервера. Для проверки нужны Python с TLS 1.3, OpenSSL и curl. Режим XHTTP через HTTP/3 с REALITY в этой ревизии несовместим.
+
+При сборке 32-битных файлов используется штатная функция bindgen для QuickJS. Не все прошивки OpenWrt совместимы с Concord. В частности, MIPS32 не поддерживает необходимые ядру AtomicU64 в стандартной библиотеке Rust.
 
 Строка `catalog.txt` содержит архитектуру, список протоколов через запятую, вариант упаковки, размер в байтах, SHA-256 и HTTPS-ссылку на файл данной версии. При выборе нескольких протоколов LuCI берёт самый маленький файл, содержащий их все. Отдельные бинарники для всех подмножеств не выпускаются.
 
 ## Сборка
 
-GitHub Actions запускает тесты на push. Тег `vX.Y.Z` запускает 16 параллельных заданий, сборку каталога и публикацию после проверки всей матрицы. Ручной запуск только проверяет сборку. Инструменты и версии указаны в `builder/install-ci.sh`. Для локального повтора с подготовленными инструментами выполните в этом каталоге
+GitHub Actions запускает тесты на push. Тег `vX.Y.Z` запускает 12 параллельных заданий, сборку каталога и публикацию после проверки всей матрицы. Ручной запуск только проверяет сборку. Инструменты и версии указаны в `builder/install-ci.sh`. Для локального повтора с подготовленными инструментами выполните в этом каталоге
 
 ```sh
 python3 -m unittest discover tests

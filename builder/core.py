@@ -9,7 +9,13 @@ import sys
 
 REV = "75f4014f32e149732979cf167485820199263400"
 SCHEMA = "v1-" + REV[:12]
-ARCHES = ("aarch64", "x86_64")
+TARGETS = {
+    "aarch64": "aarch64-unknown-linux-musl",
+    "x86_64": "x86_64-unknown-linux-musl",
+    "armv7": "armv7-unknown-linux-musleabihf",
+    "i686": "i686-unknown-linux-musl",
+}
+ARCHES = tuple(TARGETS)
 PROTOCOLS = "anytls gost-relay http hysteria hysteria2 masque mieru naive openvpn shadowquic snell socks5 ss ssh ssr trojan tuic vless vmess wireguard".split()
 BASE = ["direct", "reject", "dns", "rematch"]
 ROOT = Path(os.environ.get("WORK", ".work")).resolve()
@@ -65,7 +71,23 @@ def compile_core(arch, protocols):
     for name, content in zip(paths, specialize(*originals, protocols)):
         if (SRC / name).read_text() != content:
             (SRC / name).write_text(content)
-    target = arch + "-unknown-linux-musl"
+    target = TARGETS[arch]
+    # QuickJS ships no pre-generated Rust bindings for 32-bit musl.
+    manifest = "crates/mitm/Cargo.toml"
+    content = subprocess.check_output(["git", "show", REV + ":" + manifest], cwd=SRC, text=True)
+    if arch in ("armv7", "i686"):
+        content = content.replace('rquickjs = { workspace = true, optional = true }',
+                                  'rquickjs = { workspace = true, optional = true, features = ["bindgen"] }')
+    if (SRC / manifest).read_text() != content:
+        (SRC / manifest).write_text(content)
+    # musl 1.2 C headers use time64. Rust libc still exposes a 32-bit time_t.
+    verify = "vendor/boring/src/x509/verify.rs"
+    content = subprocess.check_output(["git", "show", REV + ":" + verify], cwd=SRC, text=True)
+    if arch in ("armv7", "i686"):
+        content = content.replace("X509_VERIFY_PARAM_set_time(self.as_ptr(), time)",
+                                  "X509_VERIFY_PARAM_set_time(self.as_ptr(), i64::from(time))")
+    if (SRC / verify).read_text() != content:
+        (SRC / verify).write_text(content)
     env = dict(os.environ, RUSTUP_TOOLCHAIN="1.100.0", GO="/nonexistent", CARGO_PROFILE_RELEASE_STRIP="symbols",
                CMAKE_POLICY_VERSION_MINIMUM="3.5", CARGO_TARGET_DIR=str(SRC / "target"))
     subprocess.run(["cargo", os.getenv("CARGO_BUILD_CMD", "zigbuild"), "--release", "--locked",

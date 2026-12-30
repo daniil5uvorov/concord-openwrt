@@ -1,7 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 export RUSTUP_TOOLCHAIN=1.100.0
-rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target "$1-unknown-linux-musl"
+target=$(python3 -c 'from builder.core import TARGETS; import sys; print(TARGETS[sys.argv[1]])' "$1")
+rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target "$target"
 python3 -m venv "$RUNNER_TEMP/env"
 source "$RUNNER_TEMP/env/bin/activate"
 pip install --only-binary=:all: cargo-zigbuild==0.23.0 ziglang==0.17.0
