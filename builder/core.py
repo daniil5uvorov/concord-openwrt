@@ -65,18 +65,17 @@ def prepare():
         raise RuntimeError("unexpected revision, use a fresh WORK directory")
 
 
-def compile_core(arch, protocols):
+def prepare_source(arch, protocols):
     prepare()
     paths = ["crates/proxy/src/build.rs", "crates/config/src/proxy/parse.rs"]
     originals = [subprocess.check_output(["git", "show", REV + ":" + p], cwd=SRC, text=True) for p in paths]
     for name, content in zip(paths, specialize(*originals, protocols)):
         if (SRC / name).read_text() != content:
             (SRC / name).write_text(content)
-    target = TARGETS[arch]
     # QuickJS ships no pre-generated Rust bindings for 32-bit musl.
     manifest = "crates/mitm/Cargo.toml"
     content = subprocess.check_output(["git", "show", REV + ":" + manifest], cwd=SRC, text=True)
-    if arch in ("armv7", "i686"):
+    if arch in ("armv7", "i686", "mipsel"):
         content = content.replace('rquickjs = { workspace = true, optional = true }',
                                   'rquickjs = { workspace = true, optional = true, features = ["bindgen"] }')
     if (SRC / manifest).read_text() != content:
@@ -84,11 +83,16 @@ def compile_core(arch, protocols):
     # musl 1.2 C headers use time64. Rust libc still exposes a 32-bit time_t.
     verify = "vendor/boring/src/x509/verify.rs"
     content = subprocess.check_output(["git", "show", REV + ":" + verify], cwd=SRC, text=True)
-    if arch in ("armv7", "i686"):
+    if arch in ("armv7", "i686", "mipsel"):
         content = content.replace("X509_VERIFY_PARAM_set_time(self.as_ptr(), time)",
                                   "X509_VERIFY_PARAM_set_time(self.as_ptr(), i64::from(time))")
     if (SRC / verify).read_text() != content:
         (SRC / verify).write_text(content)
+
+
+def compile_core(arch, protocols):
+    target = TARGETS[arch]
+    prepare_source(arch, protocols)
     env = dict(os.environ, RUSTUP_TOOLCHAIN="1.100.0", GO="/nonexistent", CARGO_PROFILE_RELEASE_STRIP="symbols",
                CMAKE_POLICY_VERSION_MINIMUM="3.5", CARGO_TARGET_DIR=str(SRC / "target"))
     subprocess.run(["cargo", os.getenv("CARGO_BUILD_CMD", "zigbuild"), "--release", "--locked",

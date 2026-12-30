@@ -27,7 +27,22 @@ VLESS supports REALITY and XHTTP together in all profiles. Use `network: xhttp` 
 
 Each release contains 18 executables. For example, `concord-aarch64-extended-upx` is the compressed Extended build for 64-bit ARM. Check the SHA-256 digest in `SHA256SUMS` before installing a binary manually. Grant execute permission and check your configuration with `./concord -t -c config.yaml`. Install `ca-bundle` for the system trust store.
 
-The LuCI wizard uses `catalog.txt`. Each line contains the architecture, comma-separated protocol IDs, packing format, byte count, SHA-256 digest and versioned HTTPS URL. The wizard uses UPX to reduce flash usage. Raw builds are available separately for 64-bit systems. UPX cannot change the CPU architecture. MIPS32 lacks the 64-bit atomics this revision requires from the Rust standard library.
+The LuCI wizard uses `catalog.txt`. Each line contains the architecture, comma-separated protocol IDs, packing format, byte count, SHA-256 digest and versioned HTTPS URL. The wizard uses UPX to reduce flash usage. Raw builds are available separately for 64-bit systems. UPX cannot change the CPU architecture. The stable catalog excludes MIPS32. See the [MIPS little-endian preview](#mips-little-endian-preview).
+
+## MIPS little-endian preview
+
+The [experimental Popular build](https://github.com/daniil5uvorov/concord-openwrt/releases/tag/mipsel-preview-1) targets **mipsel_24kc**, MIPS32r2, soft float. It is a standalone test, outside the stable wizard and automatic update matrix. Do not install it on big-endian `mips_24kc`. The pinned BoringSSL build rejects that target.
+
+On OpenWrt 24.10.8 Malta under QEMU with a 24Kc CPU and 256 MiB RAM, both formats passed configuration validation and a local HTTP request through the mixed proxy. The raw binary is 42,891,160 bytes. UPX reduces it to 15,998,712 bytes. These measurements do not establish RAM or throughput requirements on a physical router.
+
+The stock Rust target has no AtomicU64. The experimental builder rebuilds the standard library, enabling LLVM to lower 64-bit operations to the Zig runtime on MIPS32r2. A four-thread counter check passed in the guest. Use a disposable build directory with Rust 1.100.0, Zig 0.17.0, LLVM tools, libclang, CMake and UPX 5.3.1.
+
+```sh
+rustup component add rust-src --toolchain 1.100.0
+WORK=.work/mipsel python3 -m builder.mipsel popular
+upx -9 .work/mipsel/concord-mipsel-popular-raw -o .work/mipsel/concord-mipsel-popular-upx
+upx -t .work/mipsel/concord-mipsel-popular-upx
+```
 
 ## Build and verify
 
