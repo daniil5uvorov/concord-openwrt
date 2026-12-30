@@ -8,6 +8,7 @@ import subprocess
 import sys
 
 REV = "75f4014f32e149732979cf167485820199263400"
+UPSTREAM = ""
 SCHEMA = "v1-" + REV[:12]
 TARGETS = {
     "aarch64": "aarch64-unknown-linux-musl",

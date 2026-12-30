@@ -5,6 +5,11 @@ on:
     branches: [main]
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      publish:
+        type: boolean
+        description: Publish a version tag after checks
+        default: false
 permissions:
   contents: read
 jobs:
@@ -86,7 +91,7 @@ jobs:
           if-no-files-found: error
   publish:
     needs: assemble
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: (github.event_name == 'push' || inputs.publish) && startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -99,6 +104,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           (cd dist && sha256sum -c SHA256SUMS)
+          source=$(sed -n 's/^REV = "\([a-f0-9]*\)"/\1/p' dist/core.py)
+          upstream=$(sed -n 's/^UPSTREAM = "\([^"]*\)"/\1/p' dist/core.py)
           gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --verify-tag \
             --title "Concord OpenWrt $GITHUB_REF_NAME" \
-            --notes "Popular, Extended and Full. ARM64 and x86-64 musl (raw and UPX), ARMv7 and i686 (UPX). See catalog.txt and SHA256SUMS. For LuCI use https://github.com/daniil5uvorov/concord-clash/releases" dist/*
+            --notes "Concord $upstream ($source). Popular, Extended and Full. ARM64 and x86-64 musl (raw and UPX), ARMv7 and i686 (UPX). See catalog.txt and SHA256SUMS. For LuCI use https://github.com/daniil5uvorov/concord-clash/releases" dist/*

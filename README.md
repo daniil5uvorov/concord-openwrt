@@ -51,3 +51,9 @@ python3 tests/xhttp.py cores/concord-aarch64-popular-upx
 The test starts two local Concord processes and a TLS fixture, sends a request through VLESS with REALITY and XHTTP, then stops the server and checks that the request can no longer succeed. It requires no public proxy or subscription.
 
 Releases include the corresponding upstream source archive, build script, GPL license and third-party notices.
+
+## Automatic updates
+
+The [upstream workflow](.github/workflows/upstream.yml) checks the latest stable GitHub release of concord-net/concord every three hours. It compares numeric build suffixes such as `+3`, resolves the tag to a commit and rejects retagged or divergent history. A new upstream release bumps the OpenWrt patch version, pins the commit and starts the complete release workflow. The two projects have independent version numbers.
+
+A failed matrix does not publish a release. Fix incompatibilities before tagging another build. To retry a transient failure, rerun failed jobs in Actions. To recover a missed dispatch, run the release workflow on the pending tag with the publish option enabled. Use the upstream workflow's manual trigger on main to check for updates immediately.
